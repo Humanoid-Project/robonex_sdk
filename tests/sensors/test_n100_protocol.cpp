@@ -483,6 +483,196 @@ void testMountRotation() {
   close(master);
 }
 
+bool startOnPty(n100::ImuDriver*& driver, int& master) {
+  std::string slave_path;
+  master = openPtyMaster(slave_path);
+  if (master < 0) {
+    std::printf("  FAIL  could not create a pty pair\n");
+    ++g_failures;
+    return false;
+  }
+  n100::DriverConfig config;
+  config.port = slave_path;
+  config.low_latency = false;
+  config.apply_reference_frame_transform = false;
+  driver = new n100::ImuDriver(config);
+  try {
+    driver->start();
+  } catch (const std::exception& e) {
+    std::printf("  FAIL  could not open pty slave: %s\n", e.what());
+    ++g_failures;
+    delete driver;
+    driver = nullptr;
+    close(master);
+    return false;
+  }
+  return true;
+}
+
+void stopOnPty(n100::ImuDriver* driver, int master) {
+  driver->stop();
+  delete driver;
+  close(master);
+}
+
+bool awaitStat(const n100::ImuDriver& driver,
+               std::uint64_t n100::DriverStats::*field, std::uint64_t value) {
+  for (int i = 0; i < 200; ++i) {
+    if (driver.stats().*field >= value) return true;
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+  return false;
+}
+
+std::int64_t steadyNowNs() {
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+
+void testGroundFrameEnd() {
+  std::printf("ground frame end byte\n");
+
+  n100::ImuDriver* driver = nullptr;
+  int master = -1;
+  if (!startOnPty(driver, master)) return;
+
+  const auto imu_packet = makeImuPacket();
+  const auto ahrs_packet = makeAhrsPacket();
+  const std::uint8_t ground_payload[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+
+  const auto imu = buildFrame(n100::protocol::kTypeImu, 1, &imu_packet, sizeof(imu_packet));
+  const auto ground = buildFrame(n100::protocol::kTypeGround, 2, ground_payload,
+                                 sizeof(ground_payload));
+  const auto ahrs = buildFrame(n100::protocol::kTypeAhrs, 3, &ahrs_packet, sizeof(ahrs_packet));
+  writeAll(master, imu, 0, imu.size());
+  writeAll(master, ground, 0, ground.size());
+  writeAll(master, ahrs, 0, ahrs.size());
+
+  n100::ImuSample sample;
+  check(awaitSample(*driver, 0, sample), "frame after a valid ground frame decodes");
+  n100::DriverStats stats = driver->stats();
+  check(stats.ground_frames == 1, "valid ground frame is skipped and counted");
+  check(stats.frame_end_errors == 0, "valid ground frame raises no frame end error");
+  check(stats.dropped_bytes == 0, "valid ground frame drops no bytes");
+
+  for (int sn = 4; sn <= 70; ++sn) {
+    const auto filler = buildFrame(n100::protocol::kTypeAhrs, static_cast<std::uint8_t>(sn),
+                                   &ahrs_packet, sizeof(ahrs_packet));
+    writeAll(master, filler, 0, filler.size());
+  }
+  check(awaitStat(*driver, &n100::DriverStats::ahrs_frames, 68), "filler frames decode");
+  check(driver->stats().sn_lost == 0, "valid ground frame still consumes its serial number");
+
+  const std::uint64_t seq = [&] {
+    n100::ImuSample s;
+    driver->latest(s);
+    return s.seq;
+  }();
+  const std::uint64_t ground_before = driver->stats().ground_frames;
+  const std::uint64_t end_errors_before = driver->stats().frame_end_errors;
+
+  const std::uint8_t bogus_length = 20;
+  std::vector<std::uint8_t> bogus = {n100::protocol::kFrameHead, n100::protocol::kTypeGround,
+                                     bogus_length, 71, 0, 0x00, 0x00};
+  bogus[4] = n100::crc8(bogus.data(), n100::protocol::kCrc8Span);
+  const auto next = buildFrame(n100::protocol::kTypeAhrs, 72, &ahrs_packet, sizeof(ahrs_packet));
+  std::vector<std::uint8_t> stream = bogus;
+  stream.insert(stream.end(), next.begin(), next.end());
+  check(stream.size() > n100::protocol::kHeaderSize + bogus_length &&
+            stream[n100::protocol::kHeaderSize + bogus_length] != n100::protocol::kFrameEnd,
+        "bogus ground header has no frame end where its length points");
+  writeAll(master, stream, 0, stream.size());
+
+  check(awaitSample(*driver, seq, sample), "bogus ground header does not swallow the next frame");
+  check(awaitStat(*driver, &n100::DriverStats::frame_end_errors, end_errors_before + 1),
+        "bogus ground header raises a frame end error");
+  stats = driver->stats();
+  check(stats.frame_end_errors == end_errors_before + 1, "exactly one frame end error is counted");
+  check(stats.ground_frames == ground_before, "bogus ground header is not counted as a ground frame");
+  check(sample.seq == seq + 1, "the frame after the bogus header publishes one sample");
+
+  stopOnPty(driver, master);
+}
+
+void testRawFrameTiming() {
+  std::printf("raw frame timing\n");
+
+  n100::ImuDriver* driver = nullptr;
+  int master = -1;
+  if (!startOnPty(driver, master)) return;
+
+  auto imu_packet = makeImuPacket();
+  const auto ahrs_packet = makeAhrsPacket();
+  std::uint8_t sn = 1;
+  auto sendImu = [&](std::int64_t timestamp) {
+    imu_packet.timestamp = timestamp;
+    const auto frame = buildFrame(n100::protocol::kTypeImu, sn++, &imu_packet, sizeof(imu_packet));
+    writeAll(master, frame, 0, frame.size());
+  };
+  auto sendAhrs = [&]() {
+    const auto frame = buildFrame(n100::protocol::kTypeAhrs, sn++, &ahrs_packet, sizeof(ahrs_packet));
+    writeAll(master, frame, 0, frame.size());
+  };
+
+  const std::int64_t before_imu = steadyNowNs();
+  sendImu(1000);
+  check(awaitStat(*driver, &n100::DriverStats::imu_frames, 1), "IMU frame alone is decoded");
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  n100::ImuSample sample;
+  check(!driver->latest(sample), "IMU frame alone publishes no sample");
+  check(driver->stats().samples == 0, "IMU frame alone counts no sample");
+
+  const std::int64_t before_ahrs = steadyNowNs();
+  sendAhrs();
+  if (!awaitSample(*driver, 0, sample)) {
+    std::printf("  FAIL  no sample after the AHRS frame\n");
+    ++g_failures;
+    stopOnPty(driver, master);
+    return;
+  }
+  check(sample.has_imu_frame, "sample carries IMU frame data");
+  check(sample.raw_device_timestamp_us == 1000, "raw device timestamp comes from the IMU frame");
+  check(sample.device_timestamp_us == 444555666, "device timestamp still comes from the AHRS frame");
+  check(sample.raw_frames == 1, "one IMU frame counted");
+  check(sample.raw_host_timestamp_ns >= before_imu, "raw host stamp is taken after the IMU frame was sent");
+  check(sample.raw_host_timestamp_ns < before_ahrs, "raw host stamp is taken at the IMU decode, not the AHRS decode");
+  check(sample.raw_host_timestamp_ns <= sample.host_timestamp_ns, "raw host stamp is not after the sample host stamp");
+
+  std::uint64_t seq = sample.seq;
+  const std::int64_t raw_host_before = sample.raw_host_timestamp_ns;
+  sendImu(3500);
+  sendImu(6000);
+  check(awaitStat(*driver, &n100::DriverStats::imu_frames, 3), "two more IMU frames are decoded");
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  driver->latest(sample);
+  check(sample.seq == seq, "IMU frames do not publish samples");
+  sendAhrs();
+  check(awaitSample(*driver, seq, sample), "next AHRS frame publishes a sample");
+  check(sample.seq == seq + 1, "seq advances once per AHRS frame");
+  check(sample.raw_device_timestamp_us == 6000, "raw device timestamp is the latest IMU frame");
+  check(sample.raw_frames == 3, "IMU frame count grows per IMU frame");
+  check(sample.raw_host_timestamp_ns > raw_host_before, "raw host stamp follows the latest IMU frame");
+  check(sample.raw_host_timestamp_ns <= sample.host_timestamp_ns, "raw host stamp stays before the sample host stamp");
+
+  seq = sample.seq;
+  sendAhrs();
+  check(awaitSample(*driver, seq, sample), "AHRS frame without a new IMU frame publishes");
+  check(sample.raw_frames == 3 && sample.raw_device_timestamp_us == 6000,
+        "raw fields hold the last IMU frame until a new one arrives");
+
+  driver->resetStats();
+  seq = sample.seq;
+  sendImu(8500);
+  sendAhrs();
+  check(awaitSample(*driver, seq, sample), "sample after resetStats");
+  check(sample.raw_frames == 4, "resetStats does not reset the IMU frame count");
+  const n100::DriverStats stats = driver->stats();
+  check(stats.samples == stats.ahrs_frames, "one sample per AHRS frame");
+
+  stopOnPty(driver, master);
+}
+
 }  // namespace
 
 int main() {
@@ -493,6 +683,8 @@ int main() {
   testDriverDecode();
   testGroundFrameReordering();
   testMountRotation();
+  testGroundFrameEnd();
+  testRawFrameTiming();
 
   if (g_failures == 0) {
     std::printf("\nall checks passed\n");

@@ -59,6 +59,8 @@ void ImuDriver::start() {
 
   buffer_.clear();
   has_imu_packet_ = false;
+  imu_host_timestamp_ns_ = 0;
+  raw_frames_ = 0;
   has_serial_num_ = false;
   {
     std::lock_guard<std::mutex> lock(error_mutex_);
@@ -148,16 +150,23 @@ void ImuDriver::parseBuffer(DriverStats& delta) {
     const std::size_t frame_size = protocol::kHeaderSize + length + 1;
     if (size - pos < frame_size) break;  // wait for the rest of the frame
 
+    const std::uint8_t* payload = header + protocol::kHeaderSize;
+
     // Ground frames carry an undocumented payload; skip them without decoding,
     // but still consume the serial number so loss tracking stays aligned.
     if (protocol::isGroundType(type)) {
+      if (payload[length] != protocol::kFrameEnd) {
+        ++delta.frame_end_errors;
+        ++pos;
+        ++delta.dropped_bytes;
+        continue;
+      }
       trackSerialNumber(serial_num, delta);
       ++delta.ground_frames;
       pos += frame_size;
       continue;
     }
 
-    const std::uint8_t* payload = header + protocol::kHeaderSize;
     const std::uint16_t expected_crc16 =
         static_cast<std::uint16_t>((static_cast<std::uint16_t>(header[5]) << 8) | header[6]);
     if (crc16(payload, length) != expected_crc16) {
@@ -190,6 +199,8 @@ void ImuDriver::handleFrame(std::uint8_t type, std::uint8_t serial_num,
     case protocol::kTypeImu:
       std::memcpy(&imu_packet_, payload, sizeof(imu_packet_));
       has_imu_packet_ = true;
+      imu_host_timestamp_ns_ = steadyNowNs();
+      ++raw_frames_;
       ++delta.imu_frames;
       break;
 
@@ -297,6 +308,9 @@ void ImuDriver::publishSample(DriverStats& delta) {
     sample.angular_velocity_raw = gyroscope - bias_raw;
     sample.imu_temperature = imu_packet_.imu_temperature;
     sample.pressure = imu_packet_.pressure;
+    sample.raw_device_timestamp_us = imu_packet_.timestamp;
+    sample.raw_host_timestamp_ns = imu_host_timestamp_ns_;
+    sample.raw_frames = raw_frames_;
   }
 
   sample.device_timestamp_us = ahrs_packet_.timestamp;

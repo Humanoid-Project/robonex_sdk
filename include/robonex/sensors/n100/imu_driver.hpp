@@ -48,6 +48,10 @@ struct ImuSample {
   std::int64_t host_timestamp_ns = 0;    // steady_clock at decode time
   std::uint64_t seq = 0;                 // increments once per sample
 
+  std::int64_t raw_device_timestamp_us = 0;
+  std::int64_t raw_host_timestamp_ns = 0;
+  std::uint64_t raw_frames = 0;
+
   bool has_imu_frame = false;  // false until the first IMU frame is decoded
 };
 
@@ -183,6 +187,8 @@ class ImuDriver {
   protocol::ImuPacket imu_packet_{};
   protocol::AhrsPacket ahrs_packet_{};
   bool has_imu_packet_ = false;
+  std::int64_t imu_host_timestamp_ns_ = 0;
+  std::uint64_t raw_frames_ = 0;
   // Serial number bookkeeping. The device shares one counter across frame
   // types but does not always transmit in counter order, so arrivals are
   // scored against a sliding window instead of a single expected value.
