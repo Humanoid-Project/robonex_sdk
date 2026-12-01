@@ -13,6 +13,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 DUMP = Path(os.environ.get("ROBONEX_SDK_DUMP", ROOT / "build" / "tests" / "robonex_sdk_dump"))
 PYTHON_SDK = Path(os.environ.get("ROBONEX_SDK_PYTHON", ROOT.parent / "robonex_sdk_python"))
+if __name__ == "__main__" and not (PYTHON_SDK / "robonex_sdk_py").is_dir():
+    print(f"skipped: no robonex_sdk_python at {PYTHON_SDK}; set ROBONEX_SDK_PYTHON")
+    sys.exit(77)
 sys.path.insert(0, str(PYTHON_SDK))
 
 import can as python_can  # noqa: E402

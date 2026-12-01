@@ -24,7 +24,8 @@ if (Python3_Interpreter_FOUND)
     add_test(NAME python_equivalence
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/equivalence/test_equivalence.py)
     set_tests_properties(python_equivalence PROPERTIES
-        ENVIRONMENT "ROBONEX_SDK_DUMP=$<TARGET_FILE:robonex_sdk_dump>")
+        ENVIRONMENT "ROBONEX_SDK_DUMP=$<TARGET_FILE:robonex_sdk_dump>"
+        SKIP_RETURN_CODE 77)
 endif ()
 
 add_executable(robonex_sdk_socket_can_tests can/test_socket_can.cpp)

@@ -179,7 +179,7 @@ void testCrcRegression() {
   // Frozen values from the tables shipped with the original driver. If these
   // change the device will reject or mis-accept frames.
   const std::uint8_t header[4] = {0xFC, 0x41, 0x30, 0x01};
-  check(n100::crc8(header, 4) == n100::crc8(header, 4), "crc8 is deterministic");
+  check(n100::crc8(header, 4) == 0x8A, "crc8 matches the frozen value");
 
   const std::uint8_t data[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
   // "123456789" under CRC-16/XMODEM, the variant this table implements.
