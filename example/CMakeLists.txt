@@ -1,0 +1,5 @@
+foreach(example read_imu rl_observation)
+    add_executable(${example} n100/${example}.cpp)
+    target_link_libraries(${example} PRIVATE robonex_sdk)
+    target_compile_options(${example} PRIVATE -Wall -Wextra -Wpedantic)
+endforeach()

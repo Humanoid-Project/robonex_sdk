@@ -17,6 +17,22 @@ Bump `project(... VERSION ...)` in `CMakeLists.txt` in the same commit as the ta
 
 <br>
 
+## 3.1.0 — 2026-12-01
+
+**The WHEELTEC N100 IMU driver joins the SDK (user, 2026-12-01): IMU communication now lives next to the RobStride motor
+communication. Moved from imu-n100-test `src/cpp_n100` (`28830e7`) with only the namespace (`n100` →
+`robonex::sensors::n100`), include paths (`n100/…` → `robonex/sensors/n100/…`) and include guards changed; its
+hardware-free protocol test gives the same 62 results. The Python SDK 3.1.0 compiles this driver into
+`robonex_sdk_py.sensors.n100`.**
+
+- `robonex/sensors/n100/`: `protocol.hpp` (FDILink frames), `crc.hpp`, `serial_port.hpp`, `math.hpp` (`Vec3`, `Quat`,
+  `Euler`, `projectedGravity`), `imu_driver.hpp` (`ImuDriver`, `DriverConfig`, `ImuSample`, `DriverStats`).
+- `tests/sensors/test_n100_protocol.cpp`.
+- `example/n100/`: the `read_imu` and `rl_observation` examples from imu-n100-test (`-DBUILD_EXAMPLES=ON`); imu-n100-test
+  is deleted by the user, its history is bundled in the humanoid library `archive/2026-12-01_imu-n100-test/`.
+
+<br>
+
 ## 3.0.0 — 2026-12-01
 
 **First C++ SDK for the Ver.3 robot; its version follows `robonex_sdk_python` 3.0.0 (robonex-common 2.8.0 → 3.0.0).

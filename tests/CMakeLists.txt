@@ -11,6 +11,11 @@ target_link_libraries(robonex_sdk_tests PRIVATE robonex_sdk GTest::gtest GTest::
 target_compile_options(robonex_sdk_tests PRIVATE -Wall -Wextra -ffp-contract=off)
 add_test(NAME robonex_sdk_tests COMMAND robonex_sdk_tests)
 
+add_executable(robonex_sdk_n100_tests sensors/test_n100_protocol.cpp)
+target_link_libraries(robonex_sdk_n100_tests PRIVATE robonex_sdk)
+target_compile_options(robonex_sdk_n100_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME robonex_sdk_n100_tests COMMAND robonex_sdk_n100_tests)
+
 add_executable(robonex_sdk_dump equivalence/dump.cpp)
 target_link_libraries(robonex_sdk_dump PRIVATE robonex_sdk nlohmann_json::nlohmann_json)
 target_compile_options(robonex_sdk_dump PRIVATE -ffp-contract=off)

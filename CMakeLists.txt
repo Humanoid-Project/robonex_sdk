@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(robonex_sdk VERSION 3.0.0 LANGUAGES CXX)
+project(robonex_sdk VERSION 3.1.0 LANGUAGES CXX)
 
 option(BUILD_EXAMPLES "Build examples" OFF)
 option(BUILD_TESTING "Build tests" ON)
@@ -32,6 +32,9 @@ add_library(robonex_sdk
     src/robot/ver3/ver3.cpp
     src/safety/limits.cpp
     src/safety/foot_roll.cpp
+    src/sensors/n100/crc.cpp
+    src/sensors/n100/serial_port.cpp
+    src/sensors/n100/imu_driver.cpp
 )
 add_library(robonex_sdk::robonex_sdk ALIAS robonex_sdk)
 

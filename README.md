@@ -34,6 +34,18 @@ make
 ctest --output-on-failure
 ```
 
+### Build examples
+
+To build the examples inside this repository:
+
+```bash
+mkdir build
+cd build
+cmake .. -DBUILD_EXAMPLES=ON
+make
+./example/read_imu /dev/ttyUSB0 921600
+```
+
 ### Installation
 
 To build your own application with the SDK, you can install the robonex_sdk to your system directory:
