@@ -17,6 +17,20 @@ Bump `project(... VERSION ...)` in `CMakeLists.txt` in the same commit as the ta
 
 <br>
 
+## 3.2.1 — 2026-12-01
+
+**Usable without cloning (user, 2026-12-01): a consumer can pull the SDK with CMake `FetchContent`. Build fixes only;
+the library and its values are unchanged.**
+
+- As a subproject the SDK builds no tests or examples (`ROBONEX_SDK_BUILD_TESTS` / `ROBONEX_SDK_BUILD_EXAMPLES`, off) and
+  leaves `CMAKE_BUILD_TYPE` and the consumer's `BUILD_TESTING` alone; standalone builds keep `BUILD_TESTING` /
+  `BUILD_EXAMPLES`.
+- nlohmann-json: the installed one when found, otherwise the official v3.11.3 release archive (SHA-256 checked). It is
+  a private build dependency, so the installed package config no longer requires it.
+- README: "Use without cloning".
+
+<br>
+
 ## 3.2.0 — 2026-12-01
 
 **Motor armature (rotor inertia reflected at the output) joins the motor specs (user, 2026-12-01: values that are not

@@ -1,23 +1,44 @@
 cmake_minimum_required(VERSION 3.16)
-project(robonex_sdk VERSION 3.2.0 LANGUAGES CXX)
+project(robonex_sdk VERSION 3.2.1 LANGUAGES CXX)
 
-option(BUILD_EXAMPLES "Build examples" OFF)
-option(BUILD_TESTING "Build tests" ON)
+if (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    set(ROBONEX_SDK_TOP_LEVEL ON)
+else ()
+    set(ROBONEX_SDK_TOP_LEVEL OFF)
+endif ()
+
+if (ROBONEX_SDK_TOP_LEVEL)
+    option(BUILD_EXAMPLES "Build examples" OFF)
+    option(BUILD_TESTING "Build tests" ON)
+    set(ROBONEX_SDK_BUILD_EXAMPLES ${BUILD_EXAMPLES})
+    set(ROBONEX_SDK_BUILD_TESTS ${BUILD_TESTING})
+    set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+    if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+        set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build." FORCE)
+        set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
+    endif ()
+else ()
+    option(ROBONEX_SDK_BUILD_EXAMPLES "Build the robonex_sdk examples" OFF)
+    option(ROBONEX_SDK_BUILD_TESTS "Build the robonex_sdk tests" OFF)
+endif ()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-
-if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build." FORCE)
-    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
-endif ()
 
 include(GNUInstallDirs)
 
 find_package(Threads REQUIRED)
-find_package(nlohmann_json 3.10 REQUIRED)
+find_package(nlohmann_json 3.10 QUIET)
+if (NOT nlohmann_json_FOUND)
+    include(FetchContent)
+    FetchContent_Declare(robonex_sdk_nlohmann_json
+        URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+        URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d)
+    set(JSON_BuildTests OFF CACHE INTERNAL "")
+    set(JSON_Install OFF CACHE INTERNAL "")
+    FetchContent_MakeAvailable(robonex_sdk_nlohmann_json)
+endif ()
 
 add_library(robonex_sdk
     src/common/error.cpp
@@ -43,16 +64,16 @@ target_include_directories(robonex_sdk PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(robonex_sdk
     PUBLIC Threads::Threads
-    PRIVATE nlohmann_json::nlohmann_json)
+    PRIVATE $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
 target_compile_options(robonex_sdk PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 set_target_properties(robonex_sdk PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-if (BUILD_TESTING)
+if (ROBONEX_SDK_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif ()
 
-if (BUILD_EXAMPLES)
+if (ROBONEX_SDK_BUILD_EXAMPLES)
     add_subdirectory(example)
 endif ()
 

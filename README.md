@@ -46,6 +46,20 @@ make
 ./example/read_imu /dev/ttyUSB0 921600
 ```
 
+### Use without cloning
+
+Let CMake fetch and build the SDK inside your project (needs git and a C++17 compiler; tests and examples stay off, and
+nlohmann-json is downloaded when it is not installed):
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(robonex_sdk
+  GIT_REPOSITORY https://github.com/Humanoid-Project/robonex_sdk.git
+  GIT_TAG v3.2.1)
+FetchContent_MakeAvailable(robonex_sdk)
+target_link_libraries(my_app PRIVATE robonex_sdk::robonex_sdk)
+```
+
 ### Installation
 
 To build your own application with the SDK, you can install the robonex_sdk to your system directory:
@@ -69,7 +83,7 @@ sudo make install
 Import it into your CMake project with:
 
 ```cmake
-find_package(robonex_sdk 3.0 REQUIRED)
+find_package(robonex_sdk 3.2 REQUIRED)
 target_link_libraries(my_app PRIVATE robonex_sdk::robonex_sdk)
 ```
 
