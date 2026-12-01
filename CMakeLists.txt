@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(robonex_sdk VERSION 3.1.0 LANGUAGES CXX)
+project(robonex_sdk VERSION 3.2.0 LANGUAGES CXX)
 
 option(BUILD_EXAMPLES "Build examples" OFF)
 option(BUILD_TESTING "Build tests" ON)

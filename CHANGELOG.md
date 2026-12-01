@@ -17,6 +17,18 @@ Bump `project(... VERSION ...)` in `CMakeLists.txt` in the same commit as the ta
 
 <br>
 
+## 3.2.0 — 2026-12-01
+
+**Motor armature (rotor inertia reflected at the output) joins the motor specs (user, 2026-12-01: values that are not
+training settings belong in the SDK). Values are the RobStride RS-series specification (2026-10-09; rs02 p11, rs03,
+rs00 p3, rs05 p27, rs10p p35) and equal robonex-common 2.8.0 `MOTOR_PHYSICS` armature. Friction values stay out (no
+official value).**
+
+- `robonex::robstride::armature(model)`: rs02 0.0042, rs03 0.02, rs05 0.0007, rs00 0.001, rs10p 0.00625 kg·m².
+- robonex-description, robonex_rl_lab and robstride-motor-test read it from the SDK instead of their own copies.
+
+<br>
+
 ## 3.1.0 — 2026-12-01
 
 **The WHEELTEC N100 IMU driver joins the SDK (user, 2026-12-01): IMU communication now lives next to the RobStride motor

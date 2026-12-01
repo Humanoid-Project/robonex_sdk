@@ -108,6 +108,7 @@ int main() {
         specs[std::string(model)] = {
             {"spec", {spec.name, spec.p_min, spec.p_max, spec.v_min, spec.v_max, spec.t_min, spec.t_max, spec.kp_max,
                       spec.kd_max}},
+            {"armature", robstride::armature(model)},
             {"rated", robstride::rated_torque(model)},
             {"peak", robstride::peak_torque(model)},
             {"no_load", robstride::no_load_speed(model)},

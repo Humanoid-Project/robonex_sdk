@@ -77,6 +77,7 @@ def python_dump():
         model: {
             "spec": [spec.name, spec.p_min, spec.p_max, spec.v_min, spec.v_max, spec.t_min, spec.t_max, spec.kp_max,
                      spec.kd_max],
+            "armature": S.ARMATURE[model],
             "rated": S.RATED_TORQUE[model],
             "peak": S.PEAK_TORQUE[model],
             "no_load": S.NO_LOAD_SPEED[model],

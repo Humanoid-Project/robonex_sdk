@@ -51,6 +51,15 @@ const std::vector<std::string_view>& motor_models() {
 
 const MotorSpec& motor_spec(std::string_view motor_model) { return row(motor_model).spec; }
 
+double armature(std::string_view motor_model) {
+    if (motor_model == "rs02") return 0.0042;
+    if (motor_model == "rs03") return 0.02;
+    if (motor_model == "rs05") return 0.0007;
+    if (motor_model == "rs00") return 0.001;
+    if (motor_model == "rs10p") return 0.00625;
+    throw std::out_of_range("unknown motor model '" + std::string(motor_model) + "'");
+}
+
 double rated_torque(std::string_view motor_model) { return row(motor_model).rated; }
 double peak_torque(std::string_view motor_model) { return row(motor_model).peak; }
 double no_load_speed(std::string_view motor_model) { return row(motor_model).no_load; }
