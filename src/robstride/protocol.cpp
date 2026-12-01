@@ -90,15 +90,6 @@ const std::vector<std::pair<int, std::string_view>>& feedback_fault_bit_names() 
 
 const std::vector<std::pair<int, std::string_view>>& fault_bit_names() { return fault_status_bit_names(); }
 
-int overtemp_fault_c(std::string_view motor_model) {
-    if (motor_model == "rs00") return 145;
-    if (motor_model == "rs02") return 135;
-    if (motor_model == "rs03") return 145;
-    if (motor_model == "rs05") return 135;
-    if (motor_model == "rs10p") return 145;
-    throw std::out_of_range("unknown motor model '" + std::string(motor_model) + "'");
-}
-
 std::vector<std::string> decode_fault_status_bits(std::uint32_t value, std::optional<std::string_view> motor_model) {
     std::string overtemp;
     if (motor_model) {
