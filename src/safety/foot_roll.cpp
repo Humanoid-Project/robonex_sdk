@@ -1,6 +1,8 @@
 #include "robonex/safety/foot_roll.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace robonex::safety {
 
@@ -22,6 +24,19 @@ double foot_roll(double upper, double lower, const std::array<double, 6>& coeffs
 std::pair<double, double> clip_foot_roll(double upper, double lower, std::pair<double, double> upper_range,
                                          std::pair<double, double> lower_range, const std::array<double, 6>& coeffs,
                                          double limit, int iterations) {
+    const bool finite = std::isfinite(upper) && std::isfinite(lower) && std::isfinite(upper_range.first) &&
+                        std::isfinite(upper_range.second) && std::isfinite(lower_range.first) &&
+                        std::isfinite(lower_range.second) && std::isfinite(limit) &&
+                        std::all_of(coeffs.begin(), coeffs.end(), [](double value) { return std::isfinite(value); });
+    if (!finite) {
+        throw std::invalid_argument("clip_foot_roll needs finite inputs");
+    }
+    if (!(limit > 0.0)) {
+        throw std::invalid_argument("clip_foot_roll needs a positive limit");
+    }
+    if (iterations < 1) {
+        throw std::invalid_argument("clip_foot_roll needs at least one iteration");
+    }
     const auto& [c0, c1, c2, c3, c4, c5] = coeffs;
     (void)c0;
     for (int iteration = 0; iteration < iterations; ++iteration) {

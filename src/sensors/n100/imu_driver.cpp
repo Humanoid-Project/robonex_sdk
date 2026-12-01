@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <stdexcept>
+#include <string>
 
 #include "robonex/sensors/n100/crc.hpp"
 
@@ -34,6 +35,10 @@ std::int64_t steadyNowNs() {
 }  // namespace
 
 ImuDriver::ImuDriver(DriverConfig config) : config_(std::move(config)) {
+  if (config_.read_timeout_ms < 1) {
+    throw std::invalid_argument("read_timeout_ms must be at least 1, got " +
+                                std::to_string(config_.read_timeout_ms));
+  }
   gyro_bias_ = config_.gyro_bias;
 
   // Equivalent to Rz(pi) * Rx(pi), the transform the original ROS driver
@@ -69,7 +74,9 @@ void ImuDriver::start() {
   {
     std::lock_guard<std::mutex> lock(sample_mutex_);
     has_sample_ = false;
+    const std::uint64_t seq = latest_sample_.seq;
     latest_sample_ = ImuSample{};
+    latest_sample_.seq = seq;
   }
 
   stop_requested_.store(false, std::memory_order_release);
@@ -79,9 +86,17 @@ void ImuDriver::start() {
 
 void ImuDriver::stop() {
   stop_requested_.store(true, std::memory_order_release);
+  if (reader_.joinable() && reader_.get_id() == std::this_thread::get_id()) return;
   if (reader_.joinable()) reader_.join();
-  running_.store(false, std::memory_order_release);
+  markStopped();
   port_.close();
+}
+
+void ImuDriver::markStopped() {
+  {
+    std::lock_guard<std::mutex> lock(sample_mutex_);
+    running_.store(false, std::memory_order_release);
+  }
   sample_cv_.notify_all();
 }
 
@@ -113,8 +128,7 @@ void ImuDriver::readLoop() {
     mergeStats(delta);
   }
 
-  running_.store(false, std::memory_order_release);
-  sample_cv_.notify_all();
+  markStopped();
 }
 
 void ImuDriver::parseBuffer(DriverStats& delta) {
@@ -325,12 +339,20 @@ void ImuDriver::publishSample(DriverStats& delta) {
   sample_cv_.notify_all();
   ++delta.samples;
 
-  if (callback_) callback_(sample);
+  if (callback_) {
+    try {
+      callback_(sample);
+    } catch (const std::exception& e) {
+      setError(std::string("sample callback threw: ") + e.what());
+    } catch (...) {
+      setError("sample callback threw");
+    }
+  }
 }
 
 bool ImuDriver::latest(ImuSample& out) const {
   std::lock_guard<std::mutex> lock(sample_mutex_);
-  if (!has_sample_) return false;
+  if (!has_sample_ || !running_.load(std::memory_order_acquire)) return false;
   out = latest_sample_;
   return true;
 }
@@ -342,7 +364,10 @@ bool ImuDriver::waitForSample(ImuSample& out, std::chrono::milliseconds timeout,
     return (has_sample_ && latest_sample_.seq > last_seq) ||
            !running_.load(std::memory_order_acquire);
   });
-  if (!ready || !has_sample_ || latest_sample_.seq <= last_seq) return false;
+  if (!ready || !running_.load(std::memory_order_acquire) || !has_sample_ ||
+      latest_sample_.seq <= last_seq) {
+    return false;
+  }
   out = latest_sample_;
   return true;
 }

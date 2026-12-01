@@ -29,14 +29,17 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(GNUInstallDirs)
 
 find_package(Threads REQUIRED)
-find_package(nlohmann_json 3.10 QUIET)
-if (NOT nlohmann_json_FOUND)
+if (NOT TARGET nlohmann_json::nlohmann_json)
+    find_package(nlohmann_json 3.10 QUIET)
+endif ()
+if (NOT TARGET nlohmann_json::nlohmann_json)
     include(FetchContent)
     FetchContent_Declare(robonex_sdk_nlohmann_json
         URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
         URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d)
-    set(JSON_BuildTests OFF CACHE INTERNAL "")
-    set(JSON_Install OFF CACHE INTERNAL "")
+    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+    set(JSON_BuildTests OFF)
+    set(JSON_Install OFF)
     FetchContent_MakeAvailable(robonex_sdk_nlohmann_json)
 endif ()
 

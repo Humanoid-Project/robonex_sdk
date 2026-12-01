@@ -26,3 +26,9 @@ if (Python3_Interpreter_FOUND)
     set_tests_properties(python_equivalence PROPERTIES
         ENVIRONMENT "ROBONEX_SDK_DUMP=$<TARGET_FILE:robonex_sdk_dump>")
 endif ()
+
+add_executable(robonex_sdk_socket_can_tests can/test_socket_can.cpp)
+target_link_libraries(robonex_sdk_socket_can_tests PRIVATE robonex_sdk GTest::gtest GTest::gtest_main)
+target_link_options(robonex_sdk_socket_can_tests PRIVATE -Wl,--wrap=socket -Wl,--wrap=ioctl -Wl,--wrap=bind)
+target_compile_options(robonex_sdk_socket_can_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME robonex_sdk_socket_can_tests COMMAND robonex_sdk_socket_can_tests)

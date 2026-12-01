@@ -125,7 +125,7 @@ std::string bus_map_path() {
     return bus_map_file();
 }
 
-const BusMap& bus_map() {
+BusMap bus_map() {
     std::lock_guard<std::mutex> lock(cache_mutex);
     if (!cached) {
         cached = std::make_unique<BusMap>(load_bus_map());
@@ -139,9 +139,13 @@ void reset_bus_map_cache() {
 }
 
 std::string channel_for_group(std::string_view group, const BusMap* mapping) {
-    const BusMap& source = mapping == nullptr ? bus_map() : *mapping;
-    auto found = source.find(group);
-    if (found == source.end()) {
+    BusMap loaded;
+    if (mapping == nullptr) {
+        loaded = bus_map();
+        mapping = &loaded;
+    }
+    auto found = mapping->find(group);
+    if (found == mapping->end()) {
         throw std::invalid_argument("No CAN channel for motor group '" + std::string(group) + "'");
     }
     return found->second;

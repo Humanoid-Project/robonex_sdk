@@ -1,5 +1,9 @@
+#include <stdlib.h>
+#include <unistd.h>
+
 #include <cmath>
 #include <deque>
+#include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -7,6 +11,7 @@
 
 #include "robonex/can/can_bus.hpp"
 #include "robonex/common/error.hpp"
+#include "robonex/robot/buses.hpp"
 #include "robonex/robot/joints.hpp"
 #include "robonex/robot/robot.hpp"
 #include "robonex/robstride/motor.hpp"
@@ -44,6 +49,8 @@ template <typename Function>
 json guarded(Function function) {
     try {
         return function();
+    } catch (const BusMapError&) {
+        return "error:BusMapError";
     } catch (const std::out_of_range&) {
         return "error:KeyError";
     } catch (const std::overflow_error&) {
@@ -54,6 +61,11 @@ json guarded(Function function) {
 }
 
 json range_json(const robot::Range& range) { return json::array({range.first, range.second}); }
+
+const std::vector<std::string> BUS_MAP_FILES = {
+    "{\"left_leg\": \"can9\"}", "{\"head\": \"can7\", \"right_arm\": \"vcan0\"}", "{}", "[]", "5", "null", "{",
+    "\xff\xfe", "{\"head\": \" \"}", "{\"head\": \"\"}", "{\"head\": 5}", "{\"tail\": \"can9\"}",
+    "{\"head\": \"can\xc3\xa9\"}", "{\"left_leg\": \"can1\", \"left_leg\": \"can2\"}"};
 
 const std::vector<double> SAMPLES = {-1e3, -60.0, -44.0, -12.57, -1.5, -0.0, 0.0, 1e-9, 0.3, 1.0, 5.0, 12.57,
                                      13.0, 17.0, 44.0, 5000.0, 1e3};
@@ -97,8 +109,12 @@ int main() {
     std::vector<std::optional<std::string_view>> fault_models = {std::nullopt, "rs00", "rs02", "rs03", "rs05", "rs10p"};
     for (std::uint32_t value : {0u, 1u, 0x3FFu, 0x1FFFFu, 0x4000u, 0x40u}) {
         for (const auto& model : fault_models) {
-            protocol["faults"].push_back(robstride::decode_fault_bits(value, model));
+            protocol["faults"].push_back(robstride::decode_fault_status_bits(value, model));
         }
+    }
+    protocol["feedback_faults"] = json::array();
+    for (std::uint32_t value = 0; value <= 0x40; ++value) {
+        protocol["feedback_faults"].push_back(robstride::decode_feedback_fault_bits(value));
     }
     out["protocol"] = protocol;
 
@@ -155,14 +171,18 @@ int main() {
     limits["stop"] = json::array();
     for (const std::string name : {"ver3"}) {
         for (int motor_id = 0; motor_id <= 30; ++motor_id) {
-            for (double margin : {0.0, 0.05, -0.1, 3.0}) {
+            for (double margin : {0.0, 0.05, -0.1, 3.0, static_cast<double>(NAN), static_cast<double>(INFINITY),
+                                  -static_cast<double>(INFINITY)}) {
                 limits["joint"].push_back(guarded([&] { return range_json(safety::joint_limit_for(motor_id, margin, name)); }));
                 limits["stop"].push_back(guarded([&] { return range_json(safety::stop_limit_for(motor_id, margin, name)); }));
             }
-            for (double position : {-3.0, -0.5, 0.0, 0.5, 3.0}) {
+            for (double position : {-3.0, -0.5, 0.0, 0.5, 3.0, static_cast<double>(NAN), static_cast<double>(INFINITY),
+                                    -static_cast<double>(INFINITY)}) {
                 limits["joint"].push_back(guarded([&] { return json(safety::exceeds_joint_limit(position, motor_id, 0.05, name)); }));
                 limits["stop"].push_back(guarded([&] { return json(safety::exceeds_stop_limit(position, motor_id, 0.0, name)); }));
             }
+            limits["joint"].push_back(guarded([&] { return json(safety::exceeds_joint_limit(99.0, motor_id, NAN, name)); }));
+            limits["stop"].push_back(guarded([&] { return json(safety::exceeds_stop_limit(99.0, motor_id, NAN, name)); }));
         }
     }
     out["limits"] = limits;
@@ -179,6 +199,65 @@ int main() {
         }
     }
     out["foot_roll"] = roll;
+
+    json roll_edges = json::array();
+    const double nan = NAN;
+    const double inf = INFINITY;
+    const std::vector<std::array<double, 2>> edge_inputs = {{5.0, 5.0}, {-5.0, 5.0}, {nan, 0.1}, {0.1, inf}, {-inf, 0.1}, {0.45, 0.45}};
+    for (const auto& input : edge_inputs) {
+        for (double limit : {clip.limit, nan, inf, 0.0, -0.0, -0.1, 1e-12}) {
+            for (int iterations : {8, 1, 3, 0, -1}) {
+                roll_edges.push_back(guarded([&] {
+                    auto clipped = safety::clip_foot_roll(input[0], input[1], {-0.646244, 0.496145},
+                                                          {-0.583412, 0.462984}, clip.coeffs, limit, iterations);
+                    return json::array({clipped.first, clipped.second});
+                }));
+            }
+        }
+    }
+    roll_edges.push_back(guarded([&] {
+        auto clipped = safety::clip_foot_roll(0.1, 0.1, {nan, 0.496145}, {-0.583412, 0.462984}, clip.coeffs, clip.limit);
+        return json::array({clipped.first, clipped.second});
+    }));
+    auto bad_coeffs = clip.coeffs;
+    bad_coeffs[2] = inf;
+    roll_edges.push_back(guarded([&] {
+        auto clipped = safety::clip_foot_roll(0.1, 0.1, {-0.646244, 0.496145}, {-0.583412, 0.462984}, bad_coeffs, clip.limit);
+        return json::array({clipped.first, clipped.second});
+    }));
+    out["foot_roll_edges"] = roll_edges;
+
+    json bus_maps = json::array();
+    char directory_template[] = "/tmp/robonex_sdk_dump_XXXXXX";
+    const char* directory = ::mkdtemp(directory_template);
+    if (directory == nullptr) {
+        std::cerr << "mkdtemp failed" << std::endl;
+        return 1;
+    }
+    const std::string missing = std::string(directory) + "/missing.json";
+    const std::string path = std::string(directory) + "/bus_map.json";
+    auto load = [&] {
+        robot::reset_bus_map_cache();
+        return guarded([&] {
+            json items = json::array();
+            for (const auto& [group, channel] : robot::bus_map()) items.push_back(json::array({group, channel}));
+            return items;
+        });
+    };
+    ::setenv("ROBONEX_BUS_MAP", missing.c_str(), 1);
+    bus_maps.push_back(load());
+    ::setenv("ROBONEX_BUS_MAP", path.c_str(), 1);
+    for (const auto& content : BUS_MAP_FILES) {
+        {
+            std::ofstream(path, std::ios::binary | std::ios::trunc) << content;
+        }
+        bus_maps.push_back(load());
+    }
+    ::unsetenv("ROBONEX_BUS_MAP");
+    robot::reset_bus_map_cache();
+    ::unlink(path.c_str());
+    ::rmdir(directory);
+    out["bus_maps"] = bus_maps;
 
     json motors = json::object();
     for (auto model : robstride::motor_models()) {
@@ -210,6 +289,7 @@ int main() {
         record([&] { motor.write_parameter_f32(0x700B, 1e40); });
         record([&] { motor.write_parameter_f32(0x700B, INFINITY); });
         record([&] { motor.set_active_report(true); });
+        record([&] { motor.set_active_report(false); });
         record([&] { motor.write_run_mode_operation(); });
         json feedback = json::array();
         for (std::array<std::uint8_t, 8> data : {std::array<std::uint8_t, 8>{0, 0, 0, 0, 0, 0, 0, 0},
@@ -221,9 +301,33 @@ int main() {
                                     result->temperature, result->fault, motor.last_mode_status()});
             }
         }
-        motors[std::string(model)] = {{"calls", calls}, {"feedback", feedback}};
+        json short_frames = json::array();
+        for (std::uint8_t dlc = 0; dlc <= 8; ++dlc) {
+            robstride::Motor fresh(bus, 5, model);
+            robstride::FeedbackHub hub(bus, {&fresh});
+            can::CanFrame frame;
+            frame.arbitration_id = robstride::build_arbitration_id(robstride::COMM_FEEDBACK, 0x0105, robstride::HOST_ID);
+            frame.dlc = dlc;
+            frame.data = {0x80, 0x01, 0x7F, 0xFF, 0x12, 0x34, 0x01, 0x90};
+            auto result = fresh.ingest_feedback(frame.data.data(), dlc, 0x0105, 2.5);
+            robstride::Motor* routed = hub.route(frame, 3.5);
+            short_frames.push_back({result ? json::array({result->time, result->position, result->fault}) : json(nullptr),
+                                    routed == nullptr ? json(nullptr) : json(routed->motor_id()),
+                                    fresh.last_feedback_time()});
+        }
+        motors[std::string(model)] = {{"calls", calls}, {"feedback", feedback}, {"short_frames", short_frames}};
     }
     out["motors"] = motors;
+
+    json motor_ids = json::array();
+    for (int motor_id : {-1, 0, 1, 5, 0xFE, 0xFF, 261}) {
+        RecordingBus bus;
+        motor_ids.push_back(guarded([&] {
+            robstride::Motor motor(bus, motor_id, "rs02");
+            return json("ok");
+        }));
+    }
+    out["motor_ids"] = motor_ids;
 
     out["imu"] = {std::string(sensors::DEFAULT_IMU_PORT), sensors::DEFAULT_IMU_BAUDRATE, sensors::MOUNT_ROLL_DEG,
                   sensors::EXPECTED_UPRIGHT_GRAVITY};

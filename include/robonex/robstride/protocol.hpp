@@ -38,6 +38,8 @@ inline constexpr std::uint8_t COMM_SAVE = 0x16;
 inline constexpr std::uint8_t COMM_ACTIVE_REPORT = 0x18;
 
 inline constexpr std::uint8_t DEVICE_ID_DESTINATION = 0xFE;
+inline constexpr int MOTOR_ID_MIN = 1;
+inline constexpr int MOTOR_ID_MAX = 0xFE;
 inline constexpr std::uint16_t ZERO_STATUS_INDEX = 0x7029;
 inline constexpr std::uint16_t VBUS_INDEX = 0x701C;
 
@@ -61,8 +63,15 @@ constexpr ArbitrationFields parse_arbitration_id(std::uint32_t arbitration_id) {
             static_cast<std::uint8_t>(arbitration_id & 0xFFu)};
 }
 
-const std::vector<std::pair<int, std::string_view>>& fault_bit_names();
+const std::vector<std::pair<int, std::string_view>>& fault_status_bit_names();
+const std::vector<std::pair<int, std::string_view>>& feedback_fault_bit_names();
 int overtemp_fault_c(std::string_view motor_model);
+std::vector<std::string> decode_fault_status_bits(std::uint32_t value,
+                                                  std::optional<std::string_view> motor_model = std::nullopt);
+std::vector<std::string> decode_feedback_fault_bits(std::uint32_t value);
+
+[[deprecated("use fault_status_bit_names")]] const std::vector<std::pair<int, std::string_view>>& fault_bit_names();
+[[deprecated("use decode_fault_status_bits, or decode_feedback_fault_bits for Feedback::fault")]]
 std::vector<std::string> decode_fault_bits(std::uint32_t value,
                                            std::optional<std::string_view> motor_model = std::nullopt);
 

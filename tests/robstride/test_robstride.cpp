@@ -70,3 +70,81 @@ TEST(Motor, WriteF32RejectsNonFiniteAndOverflow) {
     EXPECT_THROW(motor.write_parameter_f32(0x700B, 1e40), std::overflow_error);
     EXPECT_TRUE(bus.sent.empty());
 }
+
+TEST(Motor, ActiveReportFrameFollowsTheManual) {
+    test::FakeBus bus;
+    robstride::Motor motor(bus, 7, "rs02");
+    motor.set_active_report(true);
+    motor.set_active_report(false);
+    ASSERT_EQ(bus.sent.size(), 2u);
+    const auto fields = robstride::parse_arbitration_id(bus.sent[0].arbitration_id);
+    EXPECT_EQ(fields.comm_type, 0x18);
+    EXPECT_EQ(fields.data16, robstride::HOST_ID);
+    EXPECT_EQ(fields.target_id, 7);
+    const std::array<std::uint8_t, 8> on = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x01, 0x00};
+    const std::array<std::uint8_t, 8> off = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x00, 0x00};
+    EXPECT_EQ(bus.sent[0].data, on);
+    EXPECT_EQ(bus.sent[1].data, off);
+    EXPECT_EQ(bus.sent[0].dlc, 8);
+}
+
+TEST(Motor, MotorIdMustFitTheProtocol) {
+    test::FakeBus bus;
+    for (int motor_id : {0, 0xFF, 261, -1, 256}) {
+        EXPECT_THROW(robstride::Motor(bus, motor_id, "rs02"), std::invalid_argument) << motor_id;
+    }
+    EXPECT_NO_THROW(robstride::Motor(bus, 1, "rs02"));
+    EXPECT_NO_THROW(robstride::Motor(bus, 0xFE, "rs02"));
+    EXPECT_THROW(robstride::Motor(bus, 0, "rs99"), std::out_of_range);
+}
+
+TEST(FeedbackHub, ShortFrameIsNotRouted) {
+    test::FakeBus bus;
+    robstride::Motor motor(bus, 5, "rs02");
+    robstride::FeedbackHub hub(bus, {&motor});
+    can::CanFrame good;
+    good.arbitration_id = robstride::build_arbitration_id(robstride::COMM_FEEDBACK, 0x0005, robstride::HOST_ID);
+    good.data = {0x80, 0, 0x80, 0, 0x80, 0, 0x01, 0x2C};
+    ASSERT_EQ(hub.route(good, 1.0), &motor);
+    can::CanFrame truncated = good;
+    truncated.dlc = 2;
+    truncated.data = {0xFF, 0xFF, 0, 0, 0, 0, 0, 0};
+    EXPECT_EQ(hub.route(truncated, 2.0), nullptr);
+    EXPECT_EQ(motor.last_feedback_time(), 1.0);
+
+    bus.incoming.push_back(truncated);
+    bus.incoming.push_back(good);
+    bus.incoming.back().data[0] = 0xFF;
+    auto position = hub.wait_for(5, 0.2);
+    ASSERT_TRUE(position.has_value());
+    EXPECT_GT(*position, 12.0);
+}
+
+TEST(Motor, PollFeedbackSkipsShortFrames) {
+    test::FakeBus bus;
+    robstride::Motor motor(bus, 5, "rs02");
+    bus.push(robstride::COMM_FEEDBACK, 0x0005, robstride::HOST_ID, {0, 0, 0, 0, 0, 0, 0, 0});
+    bus.incoming.back().dlc = 3;
+    bus.push(robstride::COMM_FEEDBACK, 0x0005, robstride::HOST_ID, {0xFF, 0xFF, 0, 0, 0, 0, 0, 0});
+    auto feedback = motor.poll_feedback(0.2);
+    ASSERT_TRUE(feedback.has_value());
+    EXPECT_DOUBLE_EQ(feedback->position, 12.57);
+    bus.push(robstride::COMM_FEEDBACK, 0x0005, robstride::HOST_ID, {0, 0, 0, 0, 0, 0, 0, 0});
+    bus.incoming.back().dlc = 3;
+    EXPECT_FALSE(motor.poll_feedback(0.0).has_value());
+}
+
+TEST(Protocol, FeedbackAndStatusFaultDecoders) {
+    EXPECT_EQ(robstride::decode_feedback_fault_bits(0x01), std::vector<std::string>{"Undervoltage"});
+    EXPECT_EQ(robstride::decode_feedback_fault_bits(0x04), std::vector<std::string>{"Overtemperature"});
+    EXPECT_EQ(robstride::decode_feedback_fault_bits(0x20), std::vector<std::string>{"Encoder not calibrated"});
+    EXPECT_EQ(robstride::decode_feedback_fault_bits(0x3F).size(), 6u);
+    EXPECT_EQ(robstride::decode_fault_status_bits(0x01, "rs02"),
+              std::vector<std::string>{"Overtemperature (>135C)"});
+    EXPECT_EQ(robstride::decode_fault_status_bits(0x04), std::vector<std::string>{"Undervoltage (<12V)"});
+    test::FakeBus bus;
+    robstride::Motor motor(bus, 5, "rs02");
+    const std::array<std::uint8_t, 8> data{};
+    motor.ingest_feedback(data.data(), data.size(), 0x0105, 1.0);
+    EXPECT_EQ(robstride::decode_feedback_fault_bits(motor.last_fault()), std::vector<std::string>{"Undervoltage"});
+}

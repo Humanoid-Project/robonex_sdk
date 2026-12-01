@@ -11,6 +11,7 @@
 #include <cerrno>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <system_error>
 
@@ -74,9 +75,19 @@ std::optional<CanFrame> SocketCan::recv(double timeout_s) {
     if (!(timeout_s >= 0.0)) {
         timeout_s = 0.0;
     }
+    const bool forever = std::isinf(timeout_s);
+    const double deadline = forever ? 0.0 : monotonic_seconds() + timeout_s;
     pollfd descriptor{fd_, POLLIN, 0};
-    int timeout_ms = static_cast<int>(std::ceil(timeout_s * 1000.0));
+    can_frame raw{};
     for (;;) {
+        int timeout_ms = -1;
+        if (!forever) {
+            const double remaining_ms = std::ceil((deadline - monotonic_seconds()) * 1000.0);
+            timeout_ms = remaining_ms <= 0.0 ? 0
+                         : remaining_ms >= static_cast<double>(std::numeric_limits<int>::max())
+                             ? std::numeric_limits<int>::max()
+                             : static_cast<int>(remaining_ms);
+        }
         int ready = ::poll(&descriptor, 1, timeout_ms);
         if (ready < 0) {
             if (errno == EINTR) {
@@ -85,17 +96,18 @@ std::optional<CanFrame> SocketCan::recv(double timeout_s) {
             throw os_error("poll " + channel_);
         }
         if (ready == 0) {
-            return std::nullopt;
+            if (timeout_ms == 0 || monotonic_seconds() >= deadline) {
+                return std::nullopt;
+            }
+            continue;
         }
-        break;
-    }
-    can_frame raw{};
-    ssize_t received = ::read(fd_, &raw, sizeof(raw));
-    if (received != static_cast<ssize_t>(sizeof(raw))) {
-        throw os_error("read " + channel_);
-    }
-    if (raw.can_id & (CAN_ERR_FLAG | CAN_RTR_FLAG)) {
-        return std::nullopt;
+        ssize_t received = ::read(fd_, &raw, sizeof(raw));
+        if (received != static_cast<ssize_t>(sizeof(raw))) {
+            throw os_error("read " + channel_);
+        }
+        if (!(raw.can_id & (CAN_ERR_FLAG | CAN_RTR_FLAG))) {
+            break;
+        }
     }
     CanFrame frame;
     frame.is_extended_id = (raw.can_id & CAN_EFF_FLAG) != 0;

@@ -15,7 +15,7 @@ const std::vector<std::string>& groups();
 const BusMap& default_bus_map();
 std::string bus_map_file();
 std::string bus_map_path();
-const BusMap& bus_map();
+BusMap bus_map();
 void reset_bus_map_cache();
 std::string channel_for_group(std::string_view group, const BusMap* mapping = nullptr);
 

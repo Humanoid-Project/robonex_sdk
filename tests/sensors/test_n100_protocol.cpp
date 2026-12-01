@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -673,6 +674,125 @@ void testRawFrameTiming() {
   stopOnPty(driver, master);
 }
 
+
+void feedSample(int master, std::uint8_t serial_num) {
+  const auto imu_packet = makeImuPacket();
+  const auto ahrs_packet = makeAhrsPacket();
+  const auto imu_frame = buildFrame(n100::protocol::kTypeImu, serial_num, &imu_packet,
+                                    sizeof(imu_packet));
+  const auto ahrs_frame = buildFrame(n100::protocol::kTypeAhrs,
+                                     static_cast<std::uint8_t>(serial_num + 1), &ahrs_packet,
+                                     sizeof(ahrs_packet));
+  writeAll(master, imu_frame, 0, imu_frame.size());
+  writeAll(master, ahrs_frame, 0, ahrs_frame.size());
+}
+
+bool awaitStopped(const n100::ImuDriver& driver) {
+  for (int i = 0; i < 200; ++i) {
+    if (!driver.isRunning()) return true;
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+  return false;
+}
+
+void testReadTimeoutValidation() {
+  std::printf("read timeout validation\n");
+  for (int timeout : {0, -1, -20}) {
+    n100::DriverConfig config;
+    config.read_timeout_ms = timeout;
+    bool threw = false;
+    try {
+      n100::ImuDriver driver(config);
+    } catch (const std::invalid_argument&) {
+      threw = true;
+    }
+    check(threw, "read_timeout_ms " + std::to_string(timeout) + " is rejected");
+  }
+  n100::DriverConfig config;
+  config.read_timeout_ms = 1;
+  bool threw = false;
+  try {
+    n100::ImuDriver driver(config);
+  } catch (const std::exception&) {
+    threw = true;
+  }
+  check(!threw, "read_timeout_ms 1 is accepted");
+}
+
+void testReaderDeath() {
+  std::printf("reader death\n");
+  n100::ImuDriver* driver = nullptr;
+  int master = -1;
+  if (!startOnPty(driver, master)) return;
+
+  feedSample(master, 1);
+  n100::ImuSample sample;
+  check(awaitSample(*driver, 0, sample), "a sample arrives before the unplug");
+
+  close(master);
+  check(awaitStopped(*driver), "the reader stops once the device side closes");
+  check(!driver->lastError().empty(), "the reader records why it stopped");
+  check(!driver->latest(sample), "latest() reports no sample once the reader stopped");
+  const auto start = std::chrono::steady_clock::now();
+  const bool waited = driver->waitForSample(sample, std::chrono::milliseconds(1000), 0);
+  const auto elapsed = std::chrono::steady_clock::now() - start;
+  check(!waited, "waitForSample reports no sample once the reader stopped");
+  check(elapsed < std::chrono::milliseconds(200), "waitForSample does not sit out its timeout");
+
+  driver->stop();
+  delete driver;
+}
+
+void testRestartKeepsSeqMonotonic() {
+  std::printf("restart keeps seq monotonic\n");
+  n100::ImuDriver* driver = nullptr;
+  int master = -1;
+  if (!startOnPty(driver, master)) return;
+
+  feedSample(master, 1);
+  feedSample(master, 3);
+  n100::ImuSample sample;
+  bool got = awaitSample(*driver, 1, sample);
+  check(got, "two samples arrive");
+  const std::uint64_t before = sample.seq;
+
+  driver->stop();
+  check(!driver->latest(sample), "latest() reports no sample after stop()");
+  driver->start();
+  feedSample(master, 5);
+  const bool fresh = driver->waitForSample(sample, std::chrono::milliseconds(1000), before);
+  check(fresh, "waitForSample with the pre-restart seq sees the new sample");
+  check(fresh && sample.seq == before + 1, "seq continues across the restart");
+
+  stopOnPty(driver, master);
+}
+
+void testCallbackFailures() {
+  std::printf("callback failures\n");
+  n100::ImuDriver* driver = nullptr;
+  int master = -1;
+  if (!startOnPty(driver, master)) return;
+  driver->stop();
+  driver->setSampleCallback([](const n100::ImuSample&) { throw std::runtime_error("boom"); });
+  driver->start();
+  feedSample(master, 1);
+  feedSample(master, 3);
+  n100::ImuSample sample;
+  check(awaitSample(*driver, 1, sample), "samples keep coming after a throwing callback");
+  check(driver->isRunning(), "a throwing callback does not stop the reader");
+  check(driver->lastError().find("boom") != std::string::npos, "the callback error is recorded");
+  driver->stop();
+
+  n100::ImuDriver* self = driver;
+  driver->setSampleCallback([self](const n100::ImuSample&) { self->stop(); });
+  driver->start();
+  feedSample(master, 5);
+  check(awaitStopped(*driver), "stop() from the callback stops the reader");
+  check(driver->lastError().empty(), "stop() from the callback is not an error");
+
+  stopOnPty(driver, master);
+}
+
 }  // namespace
 
 int main() {
@@ -685,6 +805,10 @@ int main() {
   testMountRotation();
   testGroundFrameEnd();
   testRawFrameTiming();
+  testReadTimeoutValidation();
+  testReaderDeath();
+  testRestartKeepsSeqMonotonic();
+  testCallbackFailures();
 
   if (g_failures == 0) {
     std::printf("\nall checks passed\n");

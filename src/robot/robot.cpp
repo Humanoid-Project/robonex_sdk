@@ -16,7 +16,11 @@ namespace {
 }  // namespace
 
 const Robot& robot(std::string_view name) {
-    if (name == "ver3") return ver3::robot();
+    if (name == "ver3") {
+        static const bool validated = (validate_robot(ver3::robot()), true);
+        (void)validated;
+        return ver3::robot();
+    }
     throw std::invalid_argument("unknown robot '" + std::string(name) + "'; known: ver3");
 }
 

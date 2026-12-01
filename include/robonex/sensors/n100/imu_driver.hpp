@@ -174,6 +174,7 @@ class ImuDriver {
   void publishSample(DriverStats& delta);
   void mergeStats(const DriverStats& delta);
   void setError(const std::string& message);
+  void markStopped();
 
   DriverConfig config_;
   SerialPort port_;

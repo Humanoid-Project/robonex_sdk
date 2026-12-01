@@ -36,7 +36,11 @@ std::string hex_index(std::uint16_t index) {
 }  // namespace
 
 Motor::Motor(can::CanBus& bus, int motor_id, const MotorSpec& spec, std::uint8_t host_id)
-    : bus_(bus), motor_id_(motor_id), spec_(spec), host_id_(host_id) {}
+    : bus_(bus), motor_id_(motor_id), spec_(spec), host_id_(host_id) {
+    if (motor_id < MOTOR_ID_MIN || motor_id > MOTOR_ID_MAX) {
+        throw std::invalid_argument("motor ID " + std::to_string(motor_id) + " is outside 1..254");
+    }
+}
 
 Motor::Motor(can::CanBus& bus, int motor_id, std::string_view motor_model, std::uint8_t host_id)
     : Motor(bus, motor_id, motor_spec(motor_model), host_id) {}
@@ -103,8 +107,7 @@ void Motor::write_parameter_f32(std::uint16_t index, double value) {
 }
 
 void Motor::set_active_report(bool enable) {
-    std::array<std::uint8_t, 8> data{};
-    data[0] = enable ? 1 : 0;
+    const std::array<std::uint8_t, 8> data{1, 2, 3, 4, 5, 6, static_cast<std::uint8_t>(enable ? 1 : 0), 0};
     send(COMM_ACTIVE_REPORT, host_id_, data);
 }
 
@@ -195,7 +198,14 @@ std::optional<Feedback> Motor::poll_feedback(double timeout) {
             (fields.data16 & 0xFF) != static_cast<std::uint16_t>(motor_id_)) {
             continue;
         }
-        return ingest_feedback(frame->data.data(), frame->dlc, fields.data16);
+        auto feedback = ingest_feedback(frame->data.data(), frame->dlc, fields.data16);
+        if (!feedback) {
+            if (timeout <= 0.0) {
+                return std::nullopt;
+            }
+            continue;
+        }
+        return feedback;
     }
     return std::nullopt;
 }
@@ -220,7 +230,9 @@ Motor* FeedbackHub::route(const can::CanFrame& frame, std::optional<double> now)
     if (found == motors_.end()) {
         return nullptr;
     }
-    found->second->ingest_feedback(frame.data.data(), frame.dlc, data16, now ? *now : can::monotonic_seconds());
+    if (!found->second->ingest_feedback(frame.data.data(), frame.dlc, data16, now ? *now : can::monotonic_seconds())) {
+        return nullptr;
+    }
     return found->second;
 }
 
