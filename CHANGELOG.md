@@ -17,6 +17,41 @@ Bump `project(... VERSION ...)` in `CMakeLists.txt` in the same commit as the ta
 
 <br>
 
+## 3.3.0 — 2026-12-01
+
+**Fixes from the independent review (2026-12-01, `opus@high`, 18 findings), the N100 raw-frame timing, and
+clean-up from the performance survey. No value changes. Measured: a 24-motor command + feedback cycle takes 0.63 µs
+in C++ with no allocation, so the SDK is not a bottleneck at 50 or 500 Hz.**
+
+Behaviour changes, all toward refusing bad input:
+- Safety: `exceeds_joint_limit` / `exceeds_stop_limit` treat a non-finite position as exceeded; a non-finite or
+  negative margin is rejected.
+- `Motor::set_active_report` sends `01 02 03 04 05 06 F_CMD 00` (RobStride manual, communication type 24); it sent
+  F_CMD in byte 0. Not yet confirmed on a motor.
+- `Motor` rejects a motor ID outside 1–254 (`MOTOR_ID_MIN`, `MOTOR_ID_MAX`).
+- `FeedbackHub::route` returns no motor for a frame `ingest_feedback` rejects; `poll_feedback` keeps waiting past it.
+- `SocketCan::recv` skips remote and error frames, keeps one deadline across `EINTR`, and maps an infinite timeout to a
+  blocking wait.
+- `clip_foot_roll` rejects non-finite inputs, `limit <= 0` and `iterations < 1`.
+- `bus_map()` returns a copy (it returned a reference that `reset_bus_map_cache()` could free).
+- `robot("ver3")` validates the model once.
+- N100: `latest()` and `waitForSample()` return false once the reader stopped; `read_timeout_ms < 1` throws; a throwing
+  sample callback is recorded in `lastError()` and no longer stops the reader; `stop()` may be called from the callback;
+  `seq` keeps counting across `start()`.
+
+Added:
+- N100 `ImuSample.raw_device_timestamp_us`, `raw_host_timestamp_ns`, `raw_frames` (timing of the 0x40 IMU frame), and
+  a frame-end check for ground frames.
+- `decode_feedback_fault_bits` / `feedback_fault_bit_names` (type-2 feedback bits) and `decode_fault_status_bits` /
+  `fault_status_bit_names` (0x3022 `faultSta`). `decode_fault_bits` / `fault_bit_names` are `[[deprecated]]`.
+
+Clean-up: motor model data in one table; CMake reuses an existing `nlohmann_json` target and leaks no cache entries.
+
+Not changed: `SocketCan` sets no `CAN_RAW_FILTER`; `read_parameter_*`, `read_mechanical_position` and `poll_feedback`
+read the bus directly and drop other frames, so read parameters before the control loop or pump a `FeedbackHub`.
+
+<br>
+
 ## 3.2.1 — 2026-12-01
 
 **Usable without cloning (user, 2026-12-01): a consumer can pull the SDK with CMake `FetchContent`. Build fixes only;

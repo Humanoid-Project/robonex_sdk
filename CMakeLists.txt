@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(robonex_sdk VERSION 3.2.1 LANGUAGES CXX)
+project(robonex_sdk VERSION 3.3.0 LANGUAGES CXX)
 
 if (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(ROBONEX_SDK_TOP_LEVEL ON)

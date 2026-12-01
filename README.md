@@ -55,7 +55,7 @@ nlohmann-json is downloaded when it is not installed):
 include(FetchContent)
 FetchContent_Declare(robonex_sdk
   GIT_REPOSITORY https://github.com/Humanoid-Project/robonex_sdk.git
-  GIT_TAG v3.2.1)
+  GIT_TAG v3.3.0)
 FetchContent_MakeAvailable(robonex_sdk)
 target_link_libraries(my_app PRIVATE robonex_sdk::robonex_sdk)
 ```
@@ -83,7 +83,7 @@ sudo make install
 Import it into your CMake project with:
 
 ```cmake
-find_package(robonex_sdk 3.2 REQUIRED)
+find_package(robonex_sdk 3.3 REQUIRED)
 target_link_libraries(my_app PRIVATE robonex_sdk::robonex_sdk)
 ```
 
