@@ -1,0 +1,40 @@
+# Changelog
+
+## Versioning
+
+| Change | Bump |
+| --- | --- |
+| New robot generation (Ver.3 → Ver.4) | Major |
+| New constant or function | Minor |
+| Changed physical value — joint or stop limits, motor specs, foot-roll clip | Minor |
+| Removed or renamed public name, after one minor release that marks it `[[deprecated]]` | Minor |
+| Bug fix, no behavior change | Patch |
+
+The major version is the robot generation, and each major holds only that generation: 3.x serves Ver.3 alone. An older robot uses the last release of its own major (Ver.2: `v2.8.0`); old models and their data are kept in robonex-description, not in the SDK. A physical value breaks no API
+but changes how the real robot moves, so it is never a patch.
+
+Bump `project(... VERSION ...)` in `CMakeLists.txt` in the same commit as the tag.
+
+<br>
+
+## 3.0.0 — 2026-12-01
+
+**First C++ SDK for the Ver.3 robot; its version follows `robonex_sdk_python` 3.0.0 (robonex-common 2.8.0 → 3.0.0).
+Laid out after unitree_sdk2 (`include/robonex/...`, `src/`, `cmake/` package config; built from source, no prebuilt
+`lib/`). Hardware only: communication, message format, motor specs and the safety rails; training settings stay in
+robonex_rl_lab and reach deploy through the policy manifest. Ver.3 only (Ver.2 stays on the 2.x Python tags). Every
+value equals `robonex_sdk_python` 3.0.0 bit for bit (`tests/equivalence`, 4350 values).**
+
+- `robonex::can`: `CanBus` interface, `SocketCan`, `drain`.
+- `robonex::robstride`: protocol constants and codec, fault bits, motor specs (torque, speed, kp/kd range), `Motor`,
+  `FeedbackHub`. No motor model is blocked (user, 2026-12-01); the RS10P kp/kd range is still unverified and the spec
+  keeps kp 0–500 / kd 0–5.
+- `robonex::robot`: motor table by ID (hardware name, motor model, group, command limits), bus map, `Robot` for Ver.3
+  (`robot::ver3`: motor IDs, measured leg stop limits, foot-roll clip by motor ID).
+- `robonex::safety`: command and stop limits by motor ID, foot-roll clip. Arm and neck limits (IDs 16–27) are CAD
+  or provisional values with no consent gate (user, 2026-12-01: no arm policy is deployed before they are measured).
+- `robonex::sensors`: N100 IMU port, baud rate, mount roll and the expected upright gravity.
+- Not in the C++ SDK: joint names per model, policy joint order, default and lean25 pose, action normalization / scale /
+  clip, joint gains, armature, passive closed-loop joints, hold pose (training settings), the robot identity file and the
+  placeholder-limit consent gate.
+- Built with `-ffp-contract=off` so no fused multiply-add changes a result against Python.
