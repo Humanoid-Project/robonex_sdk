@@ -65,12 +65,12 @@ const std::vector<JointSpec>& auxiliary_joints() {
         {17, "left_shoulder_roll", "rs10p", "left_arm", -0.785398, 0.13439},
         {18, "left_shoulder_yaw", "rs00", "left_arm", -0.506145, 0.785398},
         {19, "left_elbow", "rs00", "left_arm", -0.610865, 0.605629},
-        {20, "left_wrist_yaw", "rs05", "left_arm", -0.785398, 0.785398},
+        {20, "left_wrist_roll", "rs05", "left_arm", -0.785398, 0.785398},
         {21, "right_shoulder_pitch", "rs02", "right_arm", -1.745329, 1.745329},
         {22, "right_shoulder_roll", "rs10p", "right_arm", -0.13439, 0.785398},
         {23, "right_shoulder_yaw", "rs00", "right_arm", -0.785398, 0.506145},
         {24, "right_elbow", "rs00", "right_arm", -0.605629, 0.610865},
-        {25, "right_wrist_yaw", "rs05", "right_arm", -0.785398, 0.785398},
+        {25, "right_wrist_roll", "rs05", "right_arm", -0.785398, 0.785398},
         {26, "neck_yaw", "rs05", "head", -0.523599, 0.523599},
         {27, "neck_pitch", "rs05", "head", -0.324631, 0.591667},
     });
@@ -92,6 +92,29 @@ const JointSpec* motor_by_id(int motor_id) { return find_in(all_motors(), motor_
 
 const JointSpec* joint_by_hardware_name(std::string_view hardware_name) {
     for (const auto& joint : actuated_joints()) {
+        if (joint.hardware_name == hardware_name) {
+            return &joint;
+        }
+    }
+    return nullptr;
+}
+
+const std::vector<std::pair<std::string, std::string>>& hardware_name_aliases() {
+    static const std::vector<std::pair<std::string, std::string>> aliases = {
+        {"left_wrist_yaw", "left_wrist_roll"},
+        {"right_wrist_yaw", "right_wrist_roll"},
+    };
+    return aliases;
+}
+
+const JointSpec* motor_by_hardware_name(std::string_view hardware_name) {
+    for (const auto& [alias, name] : hardware_name_aliases()) {
+        if (alias == hardware_name) {
+            hardware_name = name;
+            break;
+        }
+    }
+    for (const auto& joint : all_motors()) {
         if (joint.hardware_name == hardware_name) {
             return &joint;
         }

@@ -10,6 +10,7 @@ namespace robonex::robot {
 using BusMap = std::map<std::string, std::string, std::less<>>;
 
 inline constexpr std::string_view BUS_MAP_ENV = "ROBONEX_BUS_MAP";
+inline constexpr int CAN_BITRATE = 1000000;
 
 const std::vector<std::string>& groups();
 const BusMap& default_bus_map();

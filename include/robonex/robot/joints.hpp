@@ -29,6 +29,8 @@ const std::vector<JointSpec>& all_motors();
 const JointSpec* joint_by_id(int motor_id);
 const JointSpec* motor_by_id(int motor_id);
 const JointSpec* joint_by_hardware_name(std::string_view hardware_name);
+const std::vector<std::pair<std::string, std::string>>& hardware_name_aliases();
+const JointSpec* motor_by_hardware_name(std::string_view hardware_name);
 
 struct GroupIdRange {
     std::string group;

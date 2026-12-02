@@ -5,8 +5,17 @@
 #include "fake_bus.hpp"
 #include "robonex/common/error.hpp"
 #include "robonex/robstride/motor.hpp"
+#include "robonex/robstride/specs.hpp"
 
 using namespace robonex;
+
+TEST(Specs, SpinningRatedTorqueCoversOnlyTheDocumentedLegMotors) {
+    EXPECT_EQ(robstride::spinning_rated_torque("rs02"), 6.0);
+    EXPECT_EQ(robstride::spinning_rated_torque("rs03"), 20.0);
+    for (auto model : {"rs05", "rs00", "rs10p", "rs99"}) {
+        EXPECT_FALSE(robstride::spinning_rated_torque(model).has_value()) << model;
+    }
+}
 
 TEST(Protocol, CodecEndpoints) {
     EXPECT_EQ(robstride::float_to_uint(12.57, -12.57, 12.57, 16), 65535u);

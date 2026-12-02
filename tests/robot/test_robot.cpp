@@ -9,6 +9,7 @@
 
 #include "robonex/common/error.hpp"
 #include "robonex/robot/buses.hpp"
+#include "robonex/robot/joints.hpp"
 #include "robonex/robot/robot.hpp"
 
 using namespace robonex;
@@ -25,6 +26,26 @@ fs::path scratch(const std::string& name) {
 }  // namespace
 
 TEST(Robot, AllRobotsValidate) { EXPECT_NO_THROW(robot::validate_robots()); }
+
+TEST(Joints, WristHardwareNameFollowsTheRobotModelAndOldNameStillResolves) {
+    EXPECT_EQ(robot::motor_by_id(20)->hardware_name, "left_wrist_roll");
+    EXPECT_EQ(robot::motor_by_id(25)->hardware_name, "right_wrist_roll");
+    EXPECT_EQ(robot::motor_by_hardware_name("left_wrist_yaw"), robot::motor_by_id(20));
+    EXPECT_EQ(robot::motor_by_hardware_name("left_wrist_roll"), robot::motor_by_id(20));
+    EXPECT_EQ(robot::motor_by_hardware_name("right_wrist_yaw"), robot::motor_by_id(25));
+    EXPECT_EQ(robot::motor_by_hardware_name("right_wrist_roll"), robot::motor_by_id(25));
+    for (const auto& joint : robot::all_motors()) {
+        EXPECT_EQ(robot::motor_by_hardware_name(joint.hardware_name), &joint);
+    }
+    EXPECT_EQ(robot::motor_by_hardware_name("left_wrist"), nullptr);
+    EXPECT_EQ(robot::joint_by_hardware_name("left_wrist_roll"), nullptr);
+    EXPECT_EQ(robot::hardware_name_aliases().size(), 2u);
+}
+
+TEST(Buses, CanBitrateIsOneMegabit) {
+    static_assert(robot::CAN_BITRATE == 1000000);
+    EXPECT_EQ(robot::CAN_BITRATE, 1000000);
+}
 
 TEST(Robot, OnlyVer3) {
     EXPECT_EQ(robot::robot_names(), std::vector<std::string>{"ver3"});

@@ -126,6 +126,8 @@ int main() {
                       spec.kd_max}},
             {"armature", robstride::armature(model)},
             {"rated", robstride::rated_torque(model)},
+            {"spinning_rated", robstride::spinning_rated_torque(model)
+                                   ? json(*robstride::spinning_rated_torque(model)) : json(nullptr)},
             {"peak", robstride::peak_torque(model)},
             {"no_load", robstride::no_load_speed(model)},
             {"velocity_limit", robstride::velocity_limit(model)},
@@ -144,6 +146,14 @@ int main() {
                           joint.lower, joint.upper, robot::joint_by_id(joint.motor_id) != nullptr});
     }
     out["joints"] = joints;
+    json by_name = json::array();
+    for (const auto& joint : robot::all_motors()) {
+        by_name.push_back({joint.hardware_name, robot::motor_by_hardware_name(joint.hardware_name)->motor_id});
+    }
+    for (const auto& [alias, name] : robot::hardware_name_aliases()) {
+        by_name.push_back({alias, robot::motor_by_hardware_name(alias)->motor_id});
+    }
+    out["motor_by_hardware_name"] = by_name;
     json group_ranges = json::array();
     for (const auto& range : robot::group_id_ranges()) group_ranges.push_back({range.group, range.first, range.end});
     out["group_id_ranges"] = group_ranges;
@@ -329,6 +339,7 @@ int main() {
     }
     out["motor_ids"] = motor_ids;
 
+    out["can_bitrate"] = robot::CAN_BITRATE;
     out["imu"] = {std::string(sensors::DEFAULT_IMU_PORT), sensors::DEFAULT_IMU_BAUDRATE, sensors::MOUNT_ROLL_DEG,
                   sensors::EXPECTED_UPRIGHT_GRAVITY};
 

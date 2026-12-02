@@ -108,6 +108,7 @@ def python_dump():
                      spec.kd_max],
             "armature": S.ARMATURE[model],
             "rated": S.RATED_TORQUE[model],
+            "spinning_rated": S.SPINNING_RATED_TORQUE.get(model),
             "peak": S.PEAK_TORQUE[model],
             "no_load": S.NO_LOAD_SPEED[model],
             "velocity_limit": S.VELOCITY_LIMIT[model],
@@ -119,6 +120,7 @@ def python_dump():
     }
     out["joints"] = [[j.motor_id, j.hardware_name, j.motor_model, j.group, j.lower, j.upper,
                       j.motor_id in J.JOINT_BY_ID] for j in J.ALL_MOTORS]
+    out["motor_by_hardware_name"] = [[name, joint.motor_id] for name, joint in J.MOTOR_BY_HARDWARE_NAME.items()]
     out["group_id_ranges"] = [[group, ids.start, ids.stop] for group, ids in J.GROUP_ID_RANGES.items()]
     out["all_channel_motor_ids"] = [[channel, list(ids)] for channel, ids in
                                     J.motor_ids_by_channel(J.ALL_MOTORS, DEFAULT_BUS_MAP).items()]
@@ -251,6 +253,7 @@ def python_dump():
         return "ok"
 
     out["motor_ids"] = [guarded(lambda: construct(motor_id)) for motor_id in (-1, 0, 1, 5, 0xFE, 0xFF, 261)]
+    out["can_bitrate"] = B.CAN_BITRATE
     out["imu"] = [IMU.DEFAULT_IMU_PORT, IMU.DEFAULT_IMU_BAUDRATE, IMU.MOUNT_ROLL_DEG, list(IMU.EXPECTED_UPRIGHT_GRAVITY)]
     return out
 

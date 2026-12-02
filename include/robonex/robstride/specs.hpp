@@ -24,6 +24,7 @@ const MotorSpec& motor_spec(std::string_view motor_model);
 
 double armature(std::string_view motor_model);
 double rated_torque(std::string_view motor_model);
+std::optional<double> spinning_rated_torque(std::string_view motor_model);
 double peak_torque(std::string_view motor_model);
 double no_load_speed(std::string_view motor_model);
 inline constexpr double VELOCITY_LIMIT_DERATE = 0.9;
