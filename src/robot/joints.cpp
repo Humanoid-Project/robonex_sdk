@@ -61,16 +61,16 @@ const std::vector<JointSpec>& actuated_joints() {
 
 const std::vector<JointSpec>& auxiliary_joints() {
     static const std::vector<JointSpec> joints = build({
-        {16, "left_shoulder_pitch", "rs02", "left_arm", -1.745329, 1.745329},
-        {17, "left_shoulder_roll", "rs10p", "left_arm", -0.785398, 0.13439},
-        {18, "left_shoulder_yaw", "rs00", "left_arm", -0.506145, 0.785398},
-        {19, "left_elbow", "rs00", "left_arm", -0.610865, 0.605629},
-        {20, "left_wrist_roll", "rs05", "left_arm", -0.785398, 0.785398},
-        {21, "right_shoulder_pitch", "rs02", "right_arm", -1.745329, 1.745329},
-        {22, "right_shoulder_roll", "rs10p", "right_arm", -0.13439, 0.785398},
-        {23, "right_shoulder_yaw", "rs00", "right_arm", -0.785398, 0.506145},
-        {24, "right_elbow", "rs00", "right_arm", -0.605629, 0.610865},
-        {25, "right_wrist_roll", "rs05", "right_arm", -0.785398, 0.785398},
+        {16, "left_shoulder_pitch", "rs02", "left_arm", -1.483530, 3.054326},
+        {17, "left_shoulder_roll", "rs10p", "left_arm", -1.535890, 0.052360},
+        {18, "left_shoulder_yaw", "rs00", "left_arm", -1.535890, 1.466077},
+        {19, "left_elbow", "rs00", "left_arm", -1.850049, 0.663225},
+        {20, "left_wrist_roll", "rs05", "left_arm", -3.141593, 3.141593},
+        {21, "right_shoulder_pitch", "rs02", "right_arm", -3.054326, 1.483530},
+        {22, "right_shoulder_roll", "rs10p", "right_arm", -0.052360, 1.535890},
+        {23, "right_shoulder_yaw", "rs00", "right_arm", -1.466077, 1.535890},
+        {24, "right_elbow", "rs00", "right_arm", -0.663225, 1.850049},
+        {25, "right_wrist_roll", "rs05", "right_arm", -3.141593, 3.141593},
         {26, "neck_yaw", "rs05", "head", -0.523599, 0.523599},
         {27, "neck_pitch", "rs05", "head", -0.324631, 0.591667},
     });
