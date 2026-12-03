@@ -71,8 +71,8 @@ const std::vector<JointSpec>& auxiliary_joints() {
         {23, "right_shoulder_yaw", "rs00", "right_arm", -1.466077, 1.535890},
         {24, "right_elbow", "rs00", "right_arm", -0.663225, 1.850049},
         {25, "right_wrist_roll", "rs05", "right_arm", -3.141593, 3.141593},
-        {26, "neck_yaw", "rs05", "head", -0.523599, 0.523599},
-        {27, "neck_pitch", "rs05", "head", -0.324631, 0.591667},
+        {26, "neck_yaw", "rs05", "head", -1.570796, 1.570796},
+        {27, "neck_pitch", "rs05", "head", -0.261799, 0.680678},
     });
     return joints;
 }
