@@ -32,7 +32,7 @@ const std::vector<ModelRow>& rows() {
          45.27, std::nullopt, std::nullopt, 135},
         {"rs00", {"RS00", -12.57, 12.57, -33.0, 33.0, -14.0, 14.0, 500.0, 5.0}, 0.001, 3.6, std::nullopt, 14.0, 33.0,
          29.7, std::nullopt, std::nullopt, 145},
-        {"rs10p", {"RS10P", -12.57, 12.57, -13.0, 13.0, -42.0, 42.0, 500.0, 5.0}, 0.00625, 9.5, std::nullopt, 42.0,
+        {"rs10p", {"RS10P", -12.57, 12.57, -13.0, 13.0, -42.0, 42.0, 5000.0, 100.0}, 0.00625, 9.5, std::nullopt, 42.0,
          13.1, 11.79, std::nullopt, std::nullopt, 145},
     };
     return table;

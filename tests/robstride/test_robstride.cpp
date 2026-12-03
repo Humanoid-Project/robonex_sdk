@@ -17,6 +17,17 @@ TEST(Specs, SpinningRatedTorqueCoversOnlyTheDocumentedLegMotors) {
     }
 }
 
+TEST(Specs, GainRangesPerMotorModel) {
+    EXPECT_EQ(robstride::motor_spec("rs10p").kp_max, 5000.0);
+    EXPECT_EQ(robstride::motor_spec("rs10p").kd_max, 100.0);
+    EXPECT_EQ(robstride::motor_spec("rs03").kp_max, 5000.0);
+    EXPECT_EQ(robstride::motor_spec("rs03").kd_max, 100.0);
+    for (auto model : {"rs00", "rs02", "rs05"}) {
+        EXPECT_EQ(robstride::motor_spec(model).kp_max, 500.0) << model;
+        EXPECT_EQ(robstride::motor_spec(model).kd_max, 5.0) << model;
+    }
+}
+
 TEST(Protocol, CodecEndpoints) {
     EXPECT_EQ(robstride::float_to_uint(12.57, -12.57, 12.57, 16), 65535u);
     EXPECT_EQ(robstride::float_to_uint(-99.0, -12.57, 12.57, 16), 0u);

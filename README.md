@@ -55,7 +55,7 @@ nlohmann-json is downloaded when it is not installed):
 include(FetchContent)
 FetchContent_Declare(robonex_sdk
   GIT_REPOSITORY https://github.com/Humanoid-Project/robonex_sdk.git
-  GIT_TAG v3.4.0)
+  GIT_TAG v3.5.0)
 FetchContent_MakeAvailable(robonex_sdk)
 target_link_libraries(my_app PRIVATE robonex_sdk::robonex_sdk)
 ```
