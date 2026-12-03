@@ -93,4 +93,4 @@ that cmake can find it with "find_package()".
 ### Notice
 The Python SDK is [robonex_sdk_python](https://github.com/Humanoid-Project/robonex_sdk_python).
 
-Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Copyright 2026 RoboNex. See [NOTICE](NOTICE).
+Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 RoboNex. See [NOTICE](NOTICE).
