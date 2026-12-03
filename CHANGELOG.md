@@ -17,6 +17,34 @@ Bump `project(... VERSION ...)` in `CMakeLists.txt` in the same commit as the ta
 
 <br>
 
+## 3.4.0 — 2026-12-03
+
+**Arm and neck joint limits from the 2026-12-03 bench scans (user decisions), the wrist hardware name that matches the
+robot model, and two constants. Leg limits, motor specs and gains are unchanged.**
+
+Changed values (`auxiliary_joints()`, degrees; right arm = left arm mirrored):
+
+| ID | Joint | 3.3.0 | 3.4.0 |
+| --- | --- | --- | --- |
+| 16 / 21 | shoulder_pitch | −100 … +100 | −85 … +175 / −175 … +85 |
+| 17 / 22 | shoulder_roll | −45 … +7.7 / −7.7 … +45 | −88 … +3 / −3 … +88 |
+| 18 / 23 | shoulder_yaw | −29 … +45 / −45 … +29 | −88 … +84 / −84 … +88 |
+| 19 / 24 | elbow | −35 … +34.7 / −34.7 … +35 | −106 … +38 / −38 … +106 |
+| 20 / 25 | wrist_roll | −45 … +45 | −180 … +180 |
+| 26 | neck_yaw | −30 … +30 | −90 … +90 |
+| 27 | neck_pitch | −18.6 … +33.9 | −15 … +39 |
+
+Arm limits sit 5° inside the hand-measured left-arm stops; wrists and neck are the user's chosen ranges. They are
+single-joint ranges: some arm poses inside them still touch the body.
+
+Renamed: IDs 20 / 25 are `left_wrist_roll` / `right_wrist_roll` (the robot model's joint name). The old
+`left_wrist_yaw` / `right_wrist_yaw` still resolve through `motor_by_hardware_name()` (`hardware_name_aliases()`).
+
+Added: `CAN_BITRATE` (1 Mbit/s), `spinning_rated_torque()` (RS02 6 N·m, RS03 20 N·m), `motor_by_hardware_name()`,
+`hardware_name_aliases()`.
+
+<br>
+
 ## 3.3.0 — 2026-12-01
 
 **Fixes from the independent review (2026-12-01, `opus@high`, 18 findings), the N100 raw-frame timing, and
